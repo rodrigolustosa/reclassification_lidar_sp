@@ -58,4 +58,11 @@ las <- las_update(las) # update header
 # validation
 # las_check(las)
 
+# NDVI
+ndvi <- (las$NIR - las$R)/(las$NIR + las$R)
+las <- add_attribute(las, ndvi, "ndvi")
+
+# las without topography
+las_norm <- normalize_height(las, algorithm = tin())
+
 # ---------------------------------------------------------------------------- #
