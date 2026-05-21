@@ -142,11 +142,6 @@ buildings_height <- point_metrics(las_norm_2_flat, ~max(Z_buildings), r = 0.5)
 # ndvi_med_2m <- point_metrics(las_norm_2, ~mean(ndvi), r = 2)$V1
 # las_norm_2 <- add_attribute(las_norm_2, ndvi_med_2m, "ndvi_med_2m")
 
-# ABAIXO pode melhorar, talvez usando ndvi médio
-# debaixo da caixa d'água tem árvore que foi afetada
-# cuidado para não afetar árvore em prédio a leste, e manter pixels de prédio fora
-# contudo, está satisfatório
-
 # # points above or bellow buildings are buildings
 # las_norm_2$Classification <- las_norm_2_flat$Classification
 # las_norm_2$Classification[buildings_prop$V1 == 1] <- 6L
@@ -160,5 +155,90 @@ las_norm_2$Classification[buildings_prop$V1 == 1 & las_norm_2$ndvi < 0 & las_nor
 las_norm_2$Classification[buildings_prop$V1 == 1 & las_norm_2$Z <= buildings_height$V1 & las_norm_2$Z >= 0.5] <- 6L
 # plot(las_norm_2, color = "Classification", axis = T)
 # plot(filter_poi(las_norm_2,las_norm_2$Classification != 6), color = "Classification", axis = T)
+
+## improve vegetation classification ----
+
+las_trees <- las_norm_2[las_norm_2$Classification %in% 3:5]
+
+### stats ----
+
+# max ndvi in 5m
+ndvi_max_5m <- point_metrics(las_trees, ~max(ndvi), r = 5)$V1
+las_trees <- add_attribute(las_trees, ndvi_max_5m, "ndvi_max_5m")
+# plot(las_trees, color = "ndvi_max_5m",axis = T, legend = T)
+# # mean ndvi in 2m
+# ndvi_med_2m <- point_metrics(las_trees, ~mean(ndvi), r = 2)$V1
+# las_trees <- add_attribute(las_trees, ndvi_med_2m, "ndvi_med_2m")
+# mean distance of nearest points
+# las_trees <- knn_distance(las_trees, k =  3,name = "distance_k_03")
+las_trees <- knn_distance(las_trees, k = 50,name = "distance_k_50")
+
+# # cluster min and max Z
+# las_trees_minZ <- point_metrics(las_trees, ~min(Z), r = 5)
+# las_trees <- add_attribute(las_trees, las_trees_minZ$V1, "cluster_min_Z")
+# las_trees_minZ3 <- point_metrics(las_trees, ~min(cluster_min_Z), r = 5)
+# las_trees <- add_attribute(las_trees, las_trees_minZ3$V1, "cluster_min_Z_2")
+# metrics for object height
+minZ_1m <- point_metrics(las_trees, ~min(Z), r = 1)
+las_trees <- add_attribute(las_trees, minZ_1m$V1, "minZ_1m")
+maxZ_1m <- point_metrics(las_trees, ~max(Z), r = 1)
+las_trees <- add_attribute(las_trees, maxZ_1m$V1, "maxZ_1m")
+# minZ_1m_2 <- point_metrics(las_trees, ~min(minZ_1m), r = 1)
+# las_trees <- add_attribute(las_trees, minZ_1m_2$V1, "minZ_1m")
+# maxZ_1m_2 <- point_metrics(las_trees, ~max(maxZ_1m), r = 1)
+# las_trees <- add_attribute(las_trees, maxZ_1m_2$V1, "maxZ_1m")
+# cluster_height_index <- las_trees$minZ_1m/(las_trees$maxZ_1m - las_trees$minZ_1m)
+cluster_height_index <- 1/(las_trees$maxZ_1m - las_trees$minZ_1m)
+las_trees <- add_attribute(las_trees, cluster_height_index, "cluster_height_index")
+
+### Reclassification #01 ----
+# remove floating pixels, electric cables and similar with cluster height
+
+las_trees$Classification[las_trees$cluster_height_index > 3] <- 1L
+# plot(las_trees, color = "Classification",axis = T)
+# plot(filter_poi(las_trees,las_trees$Classification %in% 3:5), color = "Classification", axis = T)
+# plot(las_trees, color = "cluster_height_index",axis = T, legend = T)
+# plot(filter_poi(las_trees,las_trees$cluster_height_index > 3),color = "ndvi", axis = T, legend = T)
+# plot(filter_poi(las_trees,las_trees$cluster_height_index < 3), color = "ndvi", axis = T, legend = T)
+
+las_trees$Classification[las_trees$cluster_height_index > 1 & las_trees$ndvi_max_5m < 0.05] <- 1L
+# plot(filter_poi(las_trees,las_trees$Classification %in% 3:5), color = "ndvi_max_5m", axis = T, legend = T)
+# plot(filter_poi(las_trees,las_trees$Classification %in% 3:5 & !(las_trees$ndvi_max_5m < 0.05 &
+#                   las_trees$cluster_height_index > 1)), color = "ndvi_max_5m", axis = T, legend = T)
+
+las_trees$Classification[las_trees$ndvi_max_5m < -0.02] <- 1L
+# plot(filter_poi(las_trees,las_trees$Classification %in% 3:5), color = "ndvi_max_5m", axis = T, legend = T)
+# plot(filter_poi(las_trees,las_trees$Classification %in% 3:5 & las_trees$ndvi_max_5m > -0.02), 
+#      color = "ndvi_max_5m", axis = T, legend = T)
+
+### Reclassification #02 ----
+# remove floating pixels, electric cables and similar with points distance
+
+las_trees$Classification[las_trees$distance_k_50 > 2] <- 1L
+# plot(las_trees, color = "Classification",axis = T)
+# plot(filter_poi(las_trees,las_trees$Classification %in% 3:5), color = "distance_k_50", axis = T, legend = T)
+# plot(filter_poi(las_trees,las_trees$Classification %in% 3:5 & las_trees$distance_k_50 < 2), 
+#      color = "distance_k_50", axis = T, legend = T)
+
+las_trees$Classification[las_trees$distance_k_50 > 1.5 & las_trees$ndvi < 0.27] <- 1L
+# plot(las_trees, color = "Classification",axis = T)
+# plot(filter_poi(las_trees,las_trees$Classification %in% 3:5), color = "distance_k_50", axis = T, legend = T)
+# plot(filter_poi(las_trees,las_trees$Classification %in% 3:5 & 
+#                   !(las_trees$distance_k_50 > 1.5 & las_trees$ndvi < 0.27)),
+#      color = "distance_k_50", axis = T, legend = T)
+
+## add provisory data to main data ----
+
+las_norm_2$Classification[las_norm_2$Classification %in% 3:5] <- las_trees$Classification
+las$Classification <- las_norm_2$Classification
+# plot(las       , color = "Classification",axis = T)
+# plot(las_norm  , color = "Classification",axis = T)
+# plot(las_norm_2, color = "Classification",axis = T)
+# plot(filter_poi(las_norm_2,las_norm_2$Classification != 1), color = "Classification",axis = T)
+
+# clear RAM
+gc()
+
+
 
 # ---------------------------------------------------------------------------- #
