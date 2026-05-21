@@ -26,4 +26,18 @@ dir_output <- "products"
 # file_name <- "3314-463/MDS_3314-463_1000.laz" # norte leste
 
 
+
+# read data ---------------------------------------------------------------
+
+# read MDS
+dir_path <- file.path(dir_data, proj_name, dir_mds)
+files_names <- list.files(dir_path,pattern = ".laz")
+n <- length(files_names)
+las_tiles <- vector("list", n)
+# ctg <- readLAScatalog(file.path(dir_path,files_names))
+for (i in 1:n) {
+  path <- file.path(dir_path,files_names[i])
+  las_tiles[[i]] <- readLAS(path)
+}
+
 # ---------------------------------------------------------------------------- #
