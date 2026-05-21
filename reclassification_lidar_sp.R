@@ -326,4 +326,50 @@ chm_veg <- rasterize_canopy(las_norm_2_veg, res = 1)
 ndvi_veg_ras <- pixel_metrics(las_norm_2_veg, ~list(ndvi = mean(ndvi)), res = 1)
 
 
+
+# save files --------------------------------------------------------------
+
+dir_path_output <- file.path(dir_data, proj_name, dir_output)
+
+path <- file.path(dir_path_output,"DEM.tif")
+writeRaster(dem, path, overwrite = TRUE)
+
+path <- file.path(dir_path_output,"DSM.tif")
+writeRaster(dsm, path, overwrite = TRUE)
+
+path <- file.path(dir_path_output,"CHM.tif")
+writeRaster(chm, path, overwrite = TRUE)
+
+path <- file.path(dir_path_output,"multispectral.tif")
+writeRaster(multispectral, path, overwrite = TRUE)
+
+path <- file.path(dir_path_output,"ndvi.tif")
+writeRaster(ndvi_ras, path, overwrite = TRUE)
+
+path <- file.path(dir_path_output,"las_classification.tif")
+writeRaster(class_ras, path, overwrite = TRUE)
+
+
+path <- file.path(dir_path_output,"vegetation_height.tif")
+writeRaster(chm_veg, path, overwrite = TRUE)
+
+path <- file.path(dir_path_output,"building_height.tif")
+writeRaster(chm_build, path, overwrite = TRUE)
+
+path <- file.path(dir_path_output,"vegetation_ndvi.tif")
+writeRaster(ndvi_veg_ras, path, overwrite = TRUE)
+
+
+
+# other -------------------------------------------------------------------
+
+# Classification legend
+# 0 = never classified
+# 1 = unclassified
+# 2 = ground
+# 3–5 = vegetation (low <10m / medium <20m / high >20m)
+# 6 = buildings
+# 8 = ground? but more chaotic
+# 9 = water
+
 # ---------------------------------------------------------------------------- #
