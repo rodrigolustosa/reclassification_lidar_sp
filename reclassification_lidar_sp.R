@@ -40,4 +40,22 @@ for (i in 1:n) {
   las_tiles[[i]] <- readLAS(path)
 }
 
+
+
+# computations ------------------------------------------------------------
+
+# merge tiles
+las <- las_tiles[[1]]
+# agora <- now()
+for (i in 2:n) {
+  las <- rbind(las,las_tiles[[i]])
+}
+# remove duplicated pixels
+las@data <- unique(las@data, by = c("X", "Y", "Z"))
+las <- las_update(las) # update header
+# now() - agora
+
+# validation
+# las_check(las)
+
 # ---------------------------------------------------------------------------- #
