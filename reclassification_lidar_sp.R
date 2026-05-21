@@ -65,4 +65,100 @@ las <- add_attribute(las, ndvi, "ndvi")
 # las without topography
 las_norm <- normalize_height(las, algorithm = tin())
 
+
+
+# buildings and vegetation height -----------------------------------------
+
+# new normalized las object for changes in classification
+las_norm_2 <- las_norm
+# las_norm_2$Classification <- las_norm$Classification
+
+## improve buildings classification ----
+
+### Reclassification #01 ----
+
+# points with ndvi > 0.3 are vegetation (exceptions usually will be reclassified as buildings)
+las_norm_2$Classification[las_norm_2$ndvi > 0.3 & las_norm_2$Z >=  1 & las_norm_2$Z < 10] <- 3L
+las_norm_2$Classification[las_norm_2$ndvi > 0.3 & las_norm_2$Z >= 10 & las_norm_2$Z < 20] <- 4L
+las_norm_2$Classification[las_norm_2$ndvi > 0.3 & las_norm_2$Z >= 20                    ] <- 5L
+# plot(las_norm_2, color = "Classification", axis = T)
+# plot(filter_poi(las_norm_2,las_norm_2$ndvi > 0), color = "Classification",axis = T)
+
+### Reclassification #02 ----
+
+# every point above 40m is a building
+las_norm_2$Classification[las_norm_2$Z >= 40] <- 6L
+# plot(las_norm_2, color = "Classification", axis = T)
+
+### Reclassification #03 ----
+
+# compute maximum ndvi in a radius of 5m (only for pixels above 13m)
+ndvi_max_prov <- point_metrics(las_norm_2[las_norm_2$Z > 13 - 5], ~max(ndvi), r = 5)
+ndvi_max_5m <- las_norm_2$Classification*0
+ndvi_max_5m[las_norm_2$Z > 13 - 5] <- ndvi_max_prov$V1
+# ndvi_max_prov <- point_metrics(las_norm_2[!(las_norm_2$Classification %in% c(2,8))], ~max(ndvi), r = 5)
+# ndvi_max_5m <- las_norm_2$Classification*0
+# ndvi_max_5m[!(las_norm_2$Classification %in% c(2,8))] <- ndvi_max_prov$V1
+las_norm_2 <- add_attribute(las_norm_2, ndvi_max_5m, "ndvi_max_5m")
+
+# every point above 13m and with no point with ndvi greater than 0.08 within 5m is a building
+# Z > 13 to avoid ground, cars and cables
+las_norm_2$Classification[las_norm_2$Z > 13 & las_norm_2$ndvi_max_5m < 0.08] <- 6L
+# plot(filter_poi(las_norm_2,las_norm_2$Z > 13 & ndvi_max_5m < 0.08),
+#      color = "Classification", axis = T, legend = T)
+# plot(filter_poi(las_norm_2,las_norm_2$Z > 13 & ndvi_max_5m < 0.08),
+#      color = "ndvi_max_5m", axis = T, legend = T)
+# plot(las_norm_2, color = "Classification", axis = T)
+
+# every point above 25m and every point within 5m with ndvi less than 0.3 is a building
+las_norm_2$Classification[las_norm_2$Z > 25 & las_norm_2$ndvi_max_5m < 0.3] <- 6L
+# plot(filter_poi(las_norm_2,las_norm_2$Z > 25 & ndvi_max_5m < 0.3),
+#      color = "Classification", axis = T, legend = T)
+# plot(las_norm_2, color = "Classification", axis = T)
+
+# every point above 28m and every point within 5m with ndvi less than 0.35 is a building
+las_norm_2$Classification[las_norm_2$Z > 28 & las_norm_2$ndvi_max_5m < 0.35] <- 6L
+# plot(filter_poi(las_norm_2,las_norm_2$Z > 28 & ndvi_max_5m < 0.35),
+#      color = "Classification", axis = T, legend = T)
+# plot(las_norm_2, color = "Classification", axis = T)
+
+### Reclassification #04 ----
+
+# detect points bellow or above buildings (margin of 0.5m in horizontal)
+las_norm_2_flat <- las_norm_2
+las_norm_2_flat$Z <- las_norm_2_flat$Z*0
+las_norm_2_flat <- add_attribute(las_norm_2_flat, las_norm_2_flat$Classification == 6, "buildings")
+buildings_prop <- point_metrics(las_norm_2_flat, ~max(buildings), r = 0.5)
+# las_norm_2 <- add_attribute(las_norm_2, buildings_prop$V1,"buildings_prop")
+# plot(las_norm_2, color = "buildings_prop",axis = T, legend = T) 
+
+# detect max building height (margin of 0.5m in horizontal)
+Z_buildings <- las_norm_2$Z*(las_norm_2$Classification == 6)
+las_norm_2_flat <- add_attribute(las_norm_2_flat, Z_buildings, "Z_buildings")
+# las_norm_2_flat <- add_attribute(las_norm_2_flat, las_norm_2_flat$Classification == 6, "Z_building")
+buildings_height <- point_metrics(las_norm_2_flat, ~max(Z_buildings), r = 0.5)
+
+# # mean ndvi in 2m
+# ndvi_med_2m <- point_metrics(las_norm_2, ~mean(ndvi), r = 2)$V1
+# las_norm_2 <- add_attribute(las_norm_2, ndvi_med_2m, "ndvi_med_2m")
+
+# ABAIXO pode melhorar, talvez usando ndvi médio
+# debaixo da caixa d'água tem árvore que foi afetada
+# cuidado para não afetar árvore em prédio a leste, e manter pixels de prédio fora
+# contudo, está satisfatório
+
+# # points above or bellow buildings are buildings
+# las_norm_2$Classification <- las_norm_2_flat$Classification
+# las_norm_2$Classification[buildings_prop$V1 == 1] <- 6L
+
+# points above or bellow buildings and with ndvi < 0 are buildings
+las_norm_2$Classification[buildings_prop$V1 == 1 & las_norm_2$ndvi < 0 & las_norm_2$Z >= 0.5] <- 6L
+# plot(las_norm_2, color = "Classification", axis = T)
+# plot(filter_poi(las_norm_2,las_norm_2$Classification != 6), color = "Classification", axis = T)
+
+# points bellow buildings are buildings
+las_norm_2$Classification[buildings_prop$V1 == 1 & las_norm_2$Z <= buildings_height$V1 & las_norm_2$Z >= 0.5] <- 6L
+# plot(las_norm_2, color = "Classification", axis = T)
+# plot(filter_poi(las_norm_2,las_norm_2$Classification != 6), color = "Classification", axis = T)
+
 # ---------------------------------------------------------------------------- #
