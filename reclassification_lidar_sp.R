@@ -27,6 +27,18 @@ dir_output <- "products"
 
 
 
+# functions ---------------------------------------------------------------
+
+most_frequent <- function(x, na.rm = FALSE) {
+  if (na.rm) x <- x[!is.na(x)]
+  if (length(x) == 0) return(NA)
+  
+  ux <- unique(x)
+  ux[which.max(tabulate(match(x, ux)))]
+}
+
+
+
 # read data ---------------------------------------------------------------
 
 # read MDS
@@ -240,5 +252,65 @@ las$Classification <- las_norm_2$Classification
 gc()
 
 
+
+# build rasters -----------------------------------------------------------
+
+## main rasters ----
+
+# Digital Elevation Model
+# dem <- rasterize_terrain(las, res = 1, algorithm = tin()) # Triangulated interpolation (good general choice)
+dem <- rasterize_terrain(las, res = 1, algorithm = knnidw()) # smoother, interpolated surface
+# dem <- rasterize_terrain(las, res = 1, algorithm = kriging()) # more advanced, slower
+
+# Digital Surface Model
+# dsm <- rasterize_canopy(las, res = 1, algorithm = p2r()) # point-to-raster (simple and fast)
+dsm <- rasterize_canopy(las, res = 1, algorithm = pitfree()) # better for forests (reduces canopy “holes”)
+
+# Canopy Height Model
+chm <- rasterize_canopy(las_norm, res = 1, algorithm = pitfree())
+# chm <- dsm - dem
+# chm_trees <- rasterize_canopy(las_trees_d3, res = 1)
+
+# bands
+# agora <- now()
+multispectral <- pixel_metrics(las, ~list(
+  R = round(mean(R)),
+  G = round(mean(G)),
+  B = round(mean(B)),
+  NIR = round(mean(NIR))
+), res = 1)
+# now() - agora
+
+# total number of pixels
+n_ras <- pixel_metrics(las, ~list(n = length(Z)), res = 1)
+
+# predominant class
+class_ras <- pixel_metrics(las, ~list(
+  Classification = most_frequent(Classification)
+  # Classification = max(Classification)
+), res = 1)
+
+# NDVI
+ndvi_ras <- pixel_metrics(las, ~list(ndvi = mean(ndvi)), res = 1)
+
+gc()
+
+## buildings rasters ----
+
+# filter data
+las_norm_2_build <- filter_poi(las_norm_2,las_norm_2$Classification == 6)
+
+# Canopy Height Model
+chm_build <- rasterize_canopy(las_norm_2_build, res = 1)
+
+# chm_trees <- rasterize_canopy(las_trees_d3, res = 1)
+
+## vegetation rasters ----
+
+# filter data
+las_norm_2_veg   <- filter_poi(las_norm_2,las_norm_2$Classification %in% 3:5)
+
+# Canopy Height Model
+chm_veg <- rasterize_canopy(las_norm_2_veg, res = 1)
 
 # ---------------------------------------------------------------------------- #
