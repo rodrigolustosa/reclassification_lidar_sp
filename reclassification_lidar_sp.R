@@ -313,4 +313,17 @@ las_norm_2_veg   <- filter_poi(las_norm_2,las_norm_2$Classification %in% 3:5)
 # Canopy Height Model
 chm_veg <- rasterize_canopy(las_norm_2_veg, res = 1)
 
+# # trees position
+# ttops <- locate_trees(las_norm_2_veg, lmf(ws = 15, shape = "circular",hmin = 5))
+# # plot(chm_veg)
+# # plot(ttops, add = T, pch = 16, cex = .5, color = "black")
+
+# # trees IDs for lidar data
+# las_norm_2_veg <- segment_trees(las_norm_2_veg, dalponte2016(chm = chm_veg,treetops = ttops,max_cr = 15))
+# plot(las_norm_2_veg, color = "treeID")
+
+# NDVI
+ndvi_veg_ras <- pixel_metrics(las_norm_2_veg, ~list(ndvi = mean(ndvi)), res = 1)
+
+
 # ---------------------------------------------------------------------------- #
